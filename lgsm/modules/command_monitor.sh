@@ -37,7 +37,7 @@ fn_monitor_check_monitoring() {
 
 fn_monitor_check_running() {
 	# Exit if another monitor instance for this server is already running.
-	if [ "$(pgrep -fc -u "${USER}" "/bin/bash ./${selfname} monitor")" -gt "1" ] || [ "$(pgrep -fc -u "${USER}" "/bin/bash ./${selfname} m")" -gt "1" ]; then
+	if [ "$(pgrep -fc -u "${USER}" "^([^ ]*/)?bash ([^ ]*/)?${selfname} (monitor|m)( |$)")" -gt "1" ]; then
 		fn_print_dots "Checking monitor"
 		fn_print_checking_eol
 		fn_script_log_info "Checking monitor: CHECKING"
