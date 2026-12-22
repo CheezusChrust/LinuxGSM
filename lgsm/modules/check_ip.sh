@@ -67,3 +67,20 @@ fi
 if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' <<< "${configqueryip}" && [ "${configqueryip}" != "0.0.0.0" ] && [[ " ${queryips[*]} " != *" ${configqueryip} "* ]]; then
 	queryips=("${configqueryip}" "${queryips[@]}")
 fi
+
+# Try the address that last answered a monitor query first, and drop duplicate or unset addresses,
+# so queries do not wait for addresses that never answer.
+lastqueryip="$(head -n 1 "${datadir}/${selfname}-queryip.txt" 2> /dev/null)"
+if [ -n "${lastqueryip}" ] && [[ " ${queryips[*]} " == *" ${lastqueryip} "* ]]; then
+	queryips=("${lastqueryip}" "${queryips[@]}")
+else
+	# Never answered, or no longer an address of this server.
+	lastqueryip=""
+fi
+uniquequeryips=()
+for queryip in "${queryips[@]}"; do
+	if [ -n "${queryip}" ] && [ "${queryip}" != "NOT SET" ] && [[ " ${uniquequeryips[*]} " != *" ${queryip} "* ]]; then
+		uniquequeryips+=("${queryip}")
+	fi
+done
+queryips=("${uniquequeryips[@]}")

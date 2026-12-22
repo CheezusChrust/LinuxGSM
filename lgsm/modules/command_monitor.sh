@@ -423,8 +423,13 @@ fn_monitor_query() {
 	# Will loop and query up to 5 times every 5 seconds.
 	# Query will wait up to 20 seconds to confirm server is down as server can become non-responsive during map changes.
 	totalseconds=0
+	local attemptips=("${queryips[@]}")
 	for queryattempt in {1..5}; do
-		for queryip in "${queryips[@]}"; do
+		# Once every address has been tried, only retry the one known to work.
+		if [ "${queryattempt}" -gt "1" ] && [ -n "${lastqueryip}" ]; then
+			attemptips=("${lastqueryip}")
+		fi
+		for queryip in "${attemptips[@]}"; do
 			fn_print_dots "Querying port: ${querymethod}: ${queryip}:${queryport} : ${totalseconds}/${queryattempt}"
 			fn_print_querying_eol
 			fn_script_log_info "Querying port: ${querymethod}: ${queryip}:${queryport} : ${queryattempt} : QUERYING"
@@ -456,6 +461,10 @@ fn_monitor_query() {
 				fn_print_ok_eol_nl
 				fn_script_log_pass "Querying port: ${querymethod}: ${queryip}:${queryport} : ${queryattempt} : OK"
 				monitorpass=1
+				# Remember the address that answered so it is tried first next time.
+				if [ "${queryip}" != "${lastqueryip}" ]; then
+					echo "${queryip}" > "${datadir:?}/${selfname}-queryip.txt"
+				fi
 				if [ "${querystatus}" == "0" ]; then
 					# Add query data to log.
 					if [ "${gdname}" ]; then
@@ -487,7 +496,8 @@ fn_monitor_query() {
 				fn_script_log_warn "Querying port: ${querymethod}: ${queryip}:${queryport} : ${queryattempt} : FAIL"
 				# Monitor will try gamedig (if supported) for first 10s then gsquery before restarting.
 				# gsquery will fail if longer than 20s
-				if [ "${totalseconds}" -ge "19" ]; then
+				# Only restart once every address in this attempt has failed.
+				if [ "${totalseconds}" -ge "19" ] && [ "${queryip}" == "${attemptips[-1]}" ]; then
 					# Monitor will FAIL if over 20s and trigger game server reboot.
 					fn_print_fail "Querying port: ${querymethod}: ${queryip}:${queryport} : ${totalseconds}/${queryattempt}"
 					fn_print_fail_eol_nl
