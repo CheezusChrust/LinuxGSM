@@ -246,6 +246,10 @@ fn_start_tmux() {
 	echo -en "\n"
 }
 
+# Create the starting lockfile before anything slow (e.g. addon updates), so monitor does not
+# start the server as well.
+date '+%s' > "${lockdir:?}/${selfname}-starting.lock"
+
 # If user ran the start command monitor will become enabled.
 if [ "${firstcommandname}" == "START" ] || [ "${firstcommandname}" == "RESTART" ]; then
 	date '+%s' > "${lockdir:?}/${selfname}-monitoring.lock"
@@ -270,8 +274,8 @@ fix.sh
 info_game.sh
 core_logs.sh
 
-# Update GMod git-based addons before starting.
-if [ "${shortname}" == "gmod" ]; then
+# Update GMod git-based addons before starting, unless the server is already using them.
+if [ "${shortname}" == "gmod" ] && [ "${status}" == "0" ]; then
 	exitbypass=1
 	command_gmod_addonupdate.sh
 	fn_firstcommand_reset
@@ -294,7 +298,14 @@ if [ "${updateonstart}" == "yes" ] || [ "${updateonstart}" == "1" ] || [ "${upda
 fi
 
 fn_print_dots "${servername}"
-if [ "${shortname}" == "jk2" ]; then
+# Another command may have started the server since the first check. Starting again would rotate the logs
+# of the running server and stop its console logging.
+# A running server without a uid is restarted by fn_start_tmux to give it one.
+check_status.sh
+if [ "${status}" != "0" ] && [ -f "${datadir}/${selfname}.uid" ]; then
+	fn_print_skip_nl "${servername} is already running"
+	fn_script_log_pass "${servername} is already running: start skipped"
+elif [ "${shortname}" == "jk2" ]; then
 	fn_start_jk2
 else
 	fn_start_tmux

@@ -128,6 +128,18 @@ fn_monitor_check_stopping() {
 	fi
 }
 
+fn_monitor_check_restarting() {
+	# The server is briefly down during a restart, so leave it to the restart command.
+	if fn_monitor_command_running "restart|r"; then
+		fn_print_dots "Checking restart"
+		fn_print_checking_eol
+		fn_print_info "Checking restart: LinuxGSM is restarting"
+		fn_print_info_eol_nl
+		fn_script_log_info "Checking restart: LinuxGSM is restarting"
+		core_exit.sh
+	fi
+}
+
 fn_monitor_check_restart_request() {
 	if [ -f "${lockdir}/${selfname}-restart-request.lock" ]; then
 		fn_print_dots "Checking restart: "
@@ -287,6 +299,8 @@ fn_monitor_check_session() {
 	fn_print_dots "Checking session"
 	fn_print_checking_eol
 	fn_script_log_info "Checking session: CHECKING"
+	# The status may have changed since monitor started, e.g. a restart has just finished.
+	check_status.sh
 	# Tmux session width and height needs to be reviewed as may no longer be required.
 	sessionwidth="80"
 	sessionheight="23"
@@ -504,6 +518,10 @@ fn_monitor_query() {
 					fn_script_log_warn "Querying port: ${querymethod}: ${queryip}:${queryport} : ${queryattempt} : FAIL"
 					fn_monitor_query_port_hint
 					fn_monitor_check_backup_update
+					# The server may have been started, stopped or restarted by a user while it was being queried.
+					fn_monitor_check_starting
+					fn_monitor_check_stopping
+					fn_monitor_check_restarting
 					# Send alert if enabled.
 					alert="monitor-query"
 					alert.sh
@@ -576,6 +594,7 @@ fn_monitor_check_update
 fn_monitor_check_monitoring
 fn_monitor_check_starting
 fn_monitor_check_stopping
+fn_monitor_check_restarting
 fn_monitor_check_session
 fn_monitor_check_restart_request
 fn_monitor_check_update_request
